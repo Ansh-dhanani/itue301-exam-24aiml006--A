@@ -8,12 +8,14 @@ const dotenv = require("dotenv");
 dotenv.config({ path: path.join(__dirname, ".env") });
 
 const connectDB = require("./config/db");
+const requestLogger = require("./middleware/requestLogger");
 
 const app = express();
 
 // Global middlewares
 app.use(cors());
 app.use(express.json());
+app.use(requestLogger); // logs every request: [METHOD] [PATH] [STATUS] [TIME ms]
 
 // Basic health route (API endpoints are added in routes/ in the next steps)
 app.get("/", (req, res) => {
