@@ -4,6 +4,7 @@ const Appointment = require("../models/Appointment");
 const authGuard = require("../middleware/authGuard");
 const authorize = require("../middleware/authorize");
 const validateAppointment = require("../middleware/validateAppointment");
+const appointmentEvents = require("../events/appointmentEvents");
 
 const router = express.Router();
 
@@ -73,6 +74,16 @@ router.post(
       });
 
       await appointment.populate("doctorId", "name specialization consultationFee");
+
+      // Background work (Task 5): emit the event and reply immediately.
+      // The reminder listener takes ~2 seconds, but the patient does not
+      // wait for it - the 201 response goes out first.
+      appointmentEvents.emit("appointment-booked", {
+        appointmentNo: appointment.appointmentNo,
+        doctorName: doctor.name,
+        date: day,
+        timeSlot,
+      });
 
       res.status(201).json({
         success: true,

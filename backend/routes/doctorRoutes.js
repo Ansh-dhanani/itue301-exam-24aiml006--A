@@ -2,15 +2,29 @@ const express = require("express");
 const Doctor = require("../models/Doctor");
 const authGuard = require("../middleware/authGuard");
 const authorize = require("../middleware/authorize");
+const cache = require("../utils/cache");
 
 const router = express.Router();
 
+// Single cache key for the doctor list, so invalidation is one cache.del().
+const CACHE_KEY = "doctors:all";
+
 // GET /api/v1/doctors  (public)
 // Lists all doctors with their fees - the booking page form uses this.
-// (Caching with an X-Cache header is added in Task 5.)
+// Cached in memory for 60 seconds (Task 5): the X-Cache header tells
+// whether the response was a MISS (served from MongoDB) or HIT (from cache).
 router.get("/", async (req, res, next) => {
   try {
+    const cached = cache.get(CACHE_KEY);
+    if (cached) {
+      res.set("X-Cache", "HIT");
+      return res.status(200).json({ success: true, count: cached.length, doctors: cached });
+    }
+
     const doctors = await Doctor.find().sort({ name: 1 });
+    cache.set(CACHE_KEY, doctors);
+
+    res.set("X-Cache", "MISS");
     res.status(200).json({ success: true, count: doctors.length, doctors });
   } catch (error) {
     next(error);
@@ -35,6 +49,10 @@ router.patch("/:id", authGuard, authorize("doctor"), async (req, res, next) => {
     }
 
     await doctor.save();
+
+    // Availability changed - drop the cache so the next GET /doctors
+    // is a MISS and shows the updated data.
+    cache.del(CACHE_KEY);
 
     res.status(200).json({
       success: true,

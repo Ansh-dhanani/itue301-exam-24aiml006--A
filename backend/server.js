@@ -13,6 +13,10 @@ const authRoutes = require("./routes/authRoutes");
 const doctorRoutes = require("./routes/doctorRoutes");
 const appointmentRoutes = require("./routes/appointmentRoutes");
 
+// Register the appointment-booked listener once, at server start (Task 5).
+// Requiring this file attaches the "appointment-booked" handler.
+require("./listeners/reminderListener");
+
 const app = express();
 
 // Global middlewares
