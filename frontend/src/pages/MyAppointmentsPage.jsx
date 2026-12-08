@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { API_URL } from "../utils/api";
 import AppointmentCard from "../components/AppointmentCard";
@@ -6,12 +7,18 @@ import AppointmentCard from "../components/AppointmentCard";
 // My bookings (route /my-appointments, protected).
 // Appointments come from GET /api/v1/appointments/my - nothing is hardcoded.
 export default function MyAppointmentsPage() {
-  const { token } = useAuth();
+  const { token, logout } = useAuth();
+  const navigate = useNavigate();
 
   // The three required data states:
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  // Client-side filters (Task 2): applied to the already-fetched array,
+  // without any new API request.
+  const [statusFilter, setStatusFilter] = useState("All");
+  const [visitTypeFilter, setVisitTypeFilter] = useState("All");
 
   useEffect(() => {
     const loadAppointments = async () => {
@@ -19,6 +26,14 @@ export default function MyAppointmentsPage() {
         const res = await fetch(`${API_URL}/appointments/my`, {
           headers: { Authorization: `Bearer ${token}` },
         });
+
+        // Expired token: clear auth state and go back to the login page.
+        if (res.status === 401) {
+          logout();
+          navigate("/");
+          return;
+        }
+
         const data = await res.json();
         if (!res.ok) throw new Error(data.message || "Request failed.");
         setAppointments(data.appointments || []);
@@ -55,6 +70,13 @@ export default function MyAppointmentsPage() {
     }
   };
 
+  // Both filters combine on the already-fetched array (no new request):
+  const filteredAppointments = appointments.filter(
+    (a) =>
+      (statusFilter === "All" || a.status === statusFilter) &&
+      (visitTypeFilter === "All" || a.visitType === visitTypeFilter)
+  );
+
   if (loading) {
     return (
       <div className="container">
@@ -74,7 +96,39 @@ export default function MyAppointmentsPage() {
         <p>No appointments yet. Book one from the Book Appointment page.</p>
       )}
 
-      {appointments.map((a) => (
+      {appointments.length > 0 && (
+        <div className="filters">
+          <label>
+            Status
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+              <option value="All">All</option>
+              <option value="booked">booked</option>
+              <option value="checked-in">checked-in</option>
+              <option value="in-consultation">in-consultation</option>
+              <option value="completed">completed</option>
+              <option value="cancelled">cancelled</option>
+            </select>
+          </label>
+
+          <label>
+            Visit type
+            <select
+              value={visitTypeFilter}
+              onChange={(e) => setVisitTypeFilter(e.target.value)}
+            >
+              <option value="All">All</option>
+              <option value="in-person">in-person</option>
+              <option value="video">video</option>
+            </select>
+          </label>
+        </div>
+      )}
+
+      {appointments.length > 0 && filteredAppointments.length === 0 && (
+        <p>No appointments match the selected filters.</p>
+      )}
+
+      {filteredAppointments.map((a) => (
         <AppointmentCard
           key={a._id}
           appointmentNo={a.appointmentNo}

@@ -1,6 +1,6 @@
 // Doctor Panel (route /doctor, doctor role only).
-// In this first version it is imported normally in App.jsx; Task 2 changes
-// it to a lazy-loaded route (React.lazy + Suspense) with its own chunk.
+// Loaded lazily from App.jsx with React.lazy + Suspense (Task 2), so this
+// code is in a separate bundle chunk downloaded only on visiting /doctor.
 export default function DoctorPanel() {
   return (
     <div className="container">
