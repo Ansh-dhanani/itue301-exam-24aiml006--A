@@ -1,4 +1,5 @@
 const express = require("express");
+const mongoose = require("mongoose");
 const Doctor = require("../models/Doctor");
 const Appointment = require("../models/Appointment");
 const authGuard = require("../middleware/authGuard");
@@ -153,9 +154,13 @@ router.patch("/:id/cancel", authGuard, async (req, res, next) => {
 // Moves the appointment one step forward:
 // booked -> checked-in -> in-consultation -> completed.
 // A backward or skipped move (sent in the body as `status`) returns 400.
+// :id may be the Mongo _id, or the appointmentNo (MS...) shown on the
+// patient's AppointmentCard — the Doctor Panel accepts either.
 router.patch("/:id/status", authGuard, authorize("doctor"), async (req, res, next) => {
   try {
-    const appointment = await Appointment.findById(req.params.id);
+    const appointment = mongoose.isValidObjectId(req.params.id)
+      ? await Appointment.findById(req.params.id)
+      : await Appointment.findOne({ appointmentNo: req.params.id });
 
     if (!appointment) {
       return res.status(404).json({ success: false, message: "Appointment not found." });
